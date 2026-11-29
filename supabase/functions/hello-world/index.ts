@@ -8802,7 +8802,7 @@ async function telemetryWrapper(req: Request): Promise<Response> {
   // request then proceeds through the normal gatekeeper. If the service costs
   // more than the payment, the client gets a fresh 402 with the remaining
   // price — credits are never lost.
-  const paymentSignatureHeader = req.headers.get("payment-signature");
+  const paymentSignatureHeader = req.headers.get("payment-signature") || req.headers.get("PAYMENT-SIGNATURE");
   if (paymentSignatureHeader) {
     const headerClientId = req.headers.get("x-client-id");
     const settlementClientId = headerClientId || "x402-anonymous";
