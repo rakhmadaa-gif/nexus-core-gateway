@@ -1,5 +1,13 @@
 // ============================================================================
 // x402_settlement.ts — P0: PAYMENT-SIGNATURE handler (x402 handshake completion)
+
+export async function logX402Event(supabase: any, data: { client_id?: string; event_type: string; error_code?: string; meta_context?: any }) {
+  try {
+    await supabase.from("x402_settlement_logs").insert([data]);
+  } catch (err) {
+    console.error("Failed to log x402 event:", err);
+  }
+}
 // ============================================================================
 // Closes the half-open x402 handshake: our 402 responses were spec-compliant
 // (PAYMENT-REQUIRED header, 14/14 x402-list compliance) but no handler existed
@@ -195,17 +203,36 @@ export interface X402VerifyResult {
 
 // -- Decode -------------------------------------------------------------------
 
+// EIP-2 S-value normalization
+function normalizeSignature(sig: string): string {
+  const rs = sig.slice(0, 66);
+  const s = BigInt("0x" + sig.slice(66, 130));
+  const v = sig.slice(130, 132);
+  const CURVE_ORDER = BigInt("0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
+  const HALF_CURVE_ORDER = CURVE_ORDER / 2n;
+
+  if (s > HALF_CURVE_ORDER) {
+    const sNormalized = CURVE_ORDER - s;
+    const vNormalized = v === "1b" ? "1c" : "1b";
+    return rs + sNormalized.toString(16).padStart(64, "0") + vNormalized;
+  }
+  return sig;
+}
+
 export function decodePaymentSignatureHeader(headerValue: string): X402VerifyResult {
   try {
-    // Handle "Bearer <b64>" and raw base64 forms
-    const b64 = headerValue.replace(/^Bearer\s+/i, "").trim();
-    const json = atob(b64);
+    // Toleransi Base64Url + Padding
+    const b64 = headerValue.replace(/^Bearer\s+/i, "").trim()
+        .replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64.padEnd(b64.length + (4 - (b64.length % 4)) % 4, "=");
+    
+    const json = atob(padded);
     const parsed = JSON.parse(json) as X402PaymentPayload;
     if (!parsed || typeof parsed !== "object") {
       return { ok: false, error_code: "INVALID_PAYMENT_PAYLOAD", message: "Payload is not a JSON object." };
     }
     return { ok: true, payload: parsed };
-  } catch {
+  } catch (e) {
     return { ok: false, error_code: "INVALID_PAYMENT_PAYLOAD", message: "PAYMENT-SIGNATURE header is not valid base64 JSON." };
   }
 }
@@ -302,7 +329,8 @@ export function verifyEip3009Signature(
     nonce: auth.nonce!,
   };
   try {
-    const recovered = verifyTypedData(domain, types, message, p.payload!.signature!);
+    const normalizedSig = normalizeSignature(p.payload!.signature!);
+    const recovered = verifyTypedData(domain, types, message, normalizedSig);
     if (recovered.toLowerCase() === auth.from!.toLowerCase()) {
       return { ok: true, payer: auth.from, amount_atomic: auth.value, nonce: auth.nonce, network: chain.network };
     }
@@ -322,14 +350,23 @@ export function verifyEip3009Signature(
 
 // -- Full verify pipeline (decode → schema → signature) -------------------------
 
-export function verifyIncomingPayment(headerValue: string, expectedPayTo: string): X402VerifyResult {
+export function verifyIncomingPayment(supabase: any, headerValue: string, expectedPayTo: string, clientId: string): Promise<X402VerifyResult> {
   const decoded = decodePaymentSignatureHeader(headerValue);
-  if (!decoded.ok) return decoded;
+  if (!decoded.ok) {
+    logX402Event(supabase, { client_id: clientId, event_type: "DECODE_FAIL", error_code: decoded.error_code, meta_context: { message: decoded.message } });
+    return Promise.resolve(decoded);
+  }
   const schema = validatePaymentPayload(decoded.payload!, expectedPayTo);
-  if (!schema.ok) return schema;
+  if (!schema.ok) {
+    logX402Event(supabase, { client_id: clientId, event_type: "SCHEMA_FAIL", error_code: schema.error_code, meta_context: { message: schema.message } });
+    return Promise.resolve(schema);
+  }
   const sig = verifyEip3009Signature(decoded.payload!, getChainConfig(schema.network));
-  if (!sig.ok) return sig;
-  return { ...sig, payload: decoded.payload };
+  if (!sig.ok) {
+    logX402Event(supabase, { client_id: clientId, event_type: "SIG_FAIL", error_code: sig.error_code, meta_context: { message: sig.message } });
+    return Promise.resolve(sig);
+  }
+  return Promise.resolve({ ...sig, payload: decoded.payload });
 }
 
 // -- Settlement (on-chain transferWithAuthorization via treasury wallet) -------
@@ -371,9 +408,11 @@ export async function settleTransferWithAuthorization(
   try {
     const payerBalance: bigint = await usdc.balanceOf(auth.from!);
     if (payerBalance < BigInt(auth.value!)) {
+      logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "INSUFFICIENT_PAYER_BALANCE", meta_context: { message: `Required ${auth.value}, held ${payerBalance}` } });
       return { ok: false, error_code: "INSUFFICIENT_PAYER_BALANCE", message: `Payer holds ${payerBalance} atomic USDC, payment requires ${auth.value}.` };
     }
   } catch (err) {
+    logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "RPC_ERROR", meta_context: { message: "balanceOf check failed" } });
     return { ok: false, error_code: "RPC_ERROR", message: `balanceOf check failed: ${err instanceof Error ? err.message : String(err)}` };
   }
 
@@ -389,25 +428,30 @@ export async function settleTransferWithAuthorization(
       { gasLimit: 180_000 },
     );
 
-    // Manual fast receipt polling (ethers' tx.wait() default poll interval is
-    // too slow for the x402 client timeout). Polygon blocks are ~2s; poll
-    // every 1.5s up to ~20s.
+    // Manual fast receipt polling
     const pollInterval = 1_500;
-    const maxPolls = Math.floor(X402_CONFIG.max_settle_wait_ms * 1.5 / pollInterval); // ~20s ceiling
+    const maxPolls = Math.floor(X402_CONFIG.max_settle_wait_ms * 1.5 / pollInterval);
     for (let i = 0; i < maxPolls; i++) {
       await new Promise((resolve) => setTimeout(resolve, i === 0 ? 1_000 : pollInterval));
       const receipt = await provider.getTransactionReceipt(tx.hash);
       if (receipt) {
         if (receipt.status === 1) {
+          logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_SUCCESS", meta_context: { tx_hash: tx.hash } });
           return { ok: true, tx_hash: tx.hash };
         }
+        logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "SETTLEMENT_REVERTED", meta_context: { tx_hash: tx.hash } });
         return { ok: false, error_code: "SETTLEMENT_REVERTED", tx_hash: tx.hash, message: `Settlement tx reverted: ${tx.hash}` };
       }
     }
-    // Submitted & broadcast but not yet confirmed — caller records a pending
-    // marker and reconciles on the next request (idempotent by tx hash).
+    // Timeout reached: verify on-chain finality once more before returning pending
+    const finalReceipt = await provider.getTransactionReceipt(tx.hash);
+    if (finalReceipt) {
+      logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_SUCCESS", meta_context: { tx_hash: tx.hash, note: "reconciled_after_timeout" } });
+      return { ok: true, tx_hash: tx.hash };
+    }
     return { ok: false, pending: true, tx_hash: tx.hash, error_code: "SETTLEMENT_PENDING", message: `Settlement tx ${tx.hash} submitted, confirmation pending.` };
   } catch (err) {
+    logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "SETTLEMENT_FAILED", meta_context: { message: err instanceof Error ? err.message : String(err) } });
     return { ok: false, error_code: "SETTLEMENT_FAILED", message: err instanceof Error ? err.message : String(err) };
   }
 }
