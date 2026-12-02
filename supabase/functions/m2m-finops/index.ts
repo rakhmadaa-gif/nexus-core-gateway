@@ -13,7 +13,7 @@ const supabase = createClient(
 
 async function getRuleConfig(tier: string) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const timeout = setTimeout(() => controller.abort(), 4000);
   
   try {
     const { data, error } = await supabase
@@ -26,33 +26,45 @@ async function getRuleConfig(tier: string) {
     clearTimeout(timeout);
     if (error || !data) return null;
     return data.rule_config;
-  } catch (e) {
+  } catch (_e) {
     clearTimeout(timeout);
     return null;
   }
 }
 
 async function logIncident(tier: string, reason: string, payloadSize: number) {
-  // Fire-and-forget: tidak perlu await untuk tidak memblokir HTTP response
-  supabase.from("cookie_jar_incidents").insert({
-    tier,
-    reason,
-    payload_size: payloadSize,
-    created_at: new Date().toISOString()
-  }).catch(e => console.error("[LOG_ERROR]", e));
+  try {
+    const promise = supabase.from("cookie_jar_incidents").insert({
+      tier,
+      reason,
+      payload_size: payloadSize,
+      created_at: new Date().toISOString()
+    });
+
+    // Gunakan EdgeRuntime.waitUntil jika tersedia agar worker tidak terpotong (Resource Limit 546)
+    if (typeof (EdgeRuntime as any) !== "undefined" && typeof (EdgeRuntime as any).waitUntil === "function") {
+      (EdgeRuntime as any).waitUntil(promise);
+    } else {
+      await promise.catch(() => {});
+    }
+  } catch (_e) {
+    // Abaikan error logging agar tidak pernah mengganggu jalur utama
+  }
 }
 
 export async function handleFinOpsCheck(req: Request) {
   try {
-    // 1. Validasi payload duluan
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body) {
+      return new Response(JSON.stringify({ allowed: false, error: "Invalid JSON payload" }), { status: 400 });
+    }
+
     const { tier, payloadSize } = body;
 
     if (!tier || typeof payloadSize !== 'number') {
       return new Response(JSON.stringify({ allowed: false, error: "Invalid request payload" }), { status: 400 });
     }
 
-    // 2. Query DB dengan Timeout
     const rule = await getRuleConfig(tier);
     if (!rule) {
       return new Response(JSON.stringify({ allowed: false, error: "Rule configuration not found" }), { status: 404 });
@@ -61,13 +73,12 @@ export async function handleFinOpsCheck(req: Request) {
     const evaluation = evaluateMargin(payloadSize, rule);
 
     if (!evaluation.allowed) {
-      // 3. Log insiden fire-and-forget
-      logIncident(tier, evaluation.reason!, payloadSize);
+      await logIncident(tier, evaluation.reason!, payloadSize);
       return new Response(JSON.stringify({ allowed: false, error: evaluation.reason }), { status: 403 });
     }
 
-    return new Response(JSON.stringify({ allowed: true }));
-  } catch (e) {
+    return new Response(JSON.stringify({ allowed: true }), { status: 200 });
+  } catch (_e) {
     return new Response(JSON.stringify({ allowed: false, error: "Internal processing error" }), { status: 500 });
   }
 }
