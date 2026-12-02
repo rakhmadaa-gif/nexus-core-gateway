@@ -12,31 +12,39 @@ const supabase = createClient(
 );
 
 async function getRuleConfig(tier: string) {
-  const { data, error } = await supabase
-    .from("cookie_jar_rules")
-    .select("rule_config")
-    .eq("tier_name", tier)
-    .single();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  
+  try {
+    const { data, error } = await supabase
+      .from("cookie_jar_rules")
+      .select("rule_config")
+      .eq("tier_name", tier)
+      .single()
+      .abortSignal(controller.signal);
 
-  if (error || !data) return null;
-  return data.rule_config;
+    clearTimeout(timeout);
+    if (error || !data) return null;
+    return data.rule_config;
+  } catch (e) {
+    clearTimeout(timeout);
+    return null;
+  }
 }
 
 async function logIncident(tier: string, reason: string, payloadSize: number) {
-  try {
-    await supabase.from("cookie_jar_incidents").insert({
-      tier,
-      reason,
-      payload_size: payloadSize,
-      created_at: new Date().toISOString()
-    });
-  } catch (e) {
-    console.error("[LOG_ERROR] Failed to insert incident:", e);
-  }
+  // Fire-and-forget: tidak perlu await untuk tidak memblokir HTTP response
+  supabase.from("cookie_jar_incidents").insert({
+    tier,
+    reason,
+    payload_size: payloadSize,
+    created_at: new Date().toISOString()
+  }).catch(e => console.error("[LOG_ERROR]", e));
 }
 
 export async function handleFinOpsCheck(req: Request) {
   try {
+    // 1. Validasi payload duluan
     const body = await req.json();
     const { tier, payloadSize } = body;
 
@@ -44,6 +52,7 @@ export async function handleFinOpsCheck(req: Request) {
       return new Response(JSON.stringify({ allowed: false, error: "Invalid request payload" }), { status: 400 });
     }
 
+    // 2. Query DB dengan Timeout
     const rule = await getRuleConfig(tier);
     if (!rule) {
       return new Response(JSON.stringify({ allowed: false, error: "Rule configuration not found" }), { status: 404 });
@@ -52,7 +61,8 @@ export async function handleFinOpsCheck(req: Request) {
     const evaluation = evaluateMargin(payloadSize, rule);
 
     if (!evaluation.allowed) {
-      await logIncident(tier, evaluation.reason!, payloadSize);
+      // 3. Log insiden fire-and-forget
+      logIncident(tier, evaluation.reason!, payloadSize);
       return new Response(JSON.stringify({ allowed: false, error: evaluation.reason }), { status: 403 });
     }
 
