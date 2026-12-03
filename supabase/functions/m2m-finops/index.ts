@@ -6,12 +6,15 @@
 import { evaluateMargin } from "./validator.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const supabase = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-);
+// Fungsi helper untuk mendapatkan client secara lazy
+function getSupabase() {
+  return createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+  );
+}
 
-async function getRuleConfig(tier: string) {
+async function getRuleConfig(supabase: any, tier: string) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4000);
   
@@ -32,7 +35,7 @@ async function getRuleConfig(tier: string) {
   }
 }
 
-function logIncident(tier: string, reason: string, payloadSize: number) {
+async function logIncident(supabase: any, tier: string, reason: string, payloadSize: number) {
   try {
     const promise = supabase.from("cookie_jar_incidents").insert({
       tier,
@@ -42,42 +45,36 @@ function logIncident(tier: string, reason: string, payloadSize: number) {
     });
 
     if (typeof (EdgeRuntime as any) !== "undefined" && typeof (EdgeRuntime as any).waitUntil === "function") {
-      (EdgeRuntime as any).waitUntil(promise);
+      (EdgeRuntime as any).waitUntil(promise.catch(e => console.error("[LOG_ERROR]", e)));
     } else {
-      promise.catch(() => {});
+      await promise.catch(e => console.error("[LOG_ERROR]", e));
     }
   } catch (_e) {
-    // Abaikan error logging
+    // Abaikan error pada tingkat pembungkusan
   }
 }
 
 export async function handleFinOpsCheck(req: Request) {
-  let tier: string | undefined;
-  let payloadSize: number | undefined;
-
   try {
     const body = await req.json().catch(() => null);
     if (!body) {
       return new Response(JSON.stringify({ allowed: false, error: "Invalid JSON payload" }), { status: 400 });
     }
 
-    tier = body.tier;
-    payloadSize = body.payloadSize;
-
+    const { tier, payloadSize } = body;
     if (!tier || typeof payloadSize !== 'number') {
       return new Response(JSON.stringify({ allowed: false, error: "Invalid request payload" }), { status: 400 });
     }
 
-    const rule = await getRuleConfig(tier);
+    const supabase = getSupabase();
+    const rule = await getRuleConfig(supabase, tier);
     if (!rule) {
       return new Response(JSON.stringify({ allowed: false, error: "Rule configuration not found" }), { status: 404 });
     }
 
     const evaluation = evaluateMargin(payloadSize, rule);
-
     if (!evaluation.allowed) {
-      // Tanpa await agar tidak memblokir response HTTP
-      logIncident(tier, evaluation.reason!, payloadSize);
+      logIncident(supabase, tier, evaluation.reason!, payloadSize);
       return new Response(JSON.stringify({ allowed: false, error: evaluation.reason }), { status: 403 });
     }
 
