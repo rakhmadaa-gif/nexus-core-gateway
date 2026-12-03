@@ -1,6 +1,12 @@
 name: Deploy M2M Infrastructure
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
 
 jobs:
   deploy:
