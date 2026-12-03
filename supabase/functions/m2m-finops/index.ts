@@ -23,12 +23,16 @@ async function getRuleConfig(supabase: any, tier: string) {
       .from("cookie_jar_rules")
       .select("rule_config")
       .eq("tier_name", tier)
-      .single()
+      .maybeSingle()
       .abortSignal(controller.signal);
 
     if (error || !data) return null;
     return data.rule_config;
-  } catch (_e) {
+  } catch (e: any) {
+    // Tangkap AbortError atau error jaringan dengan aman
+    if (e?.name === "AbortError" || e?.message?.includes("aborted")) {
+      console.error("[FINOPS_TIMEOUT] getRuleConfig aborted for tier:", tier);
+    }
     return null;
   } finally {
     clearTimeout(timeout);
