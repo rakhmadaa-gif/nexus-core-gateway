@@ -87,3 +87,5 @@ export async function handleFinOpsCheck(req: Request) {
     return new Response(JSON.stringify({ allowed: false, error: "Internal processing error" }), { status: 500 });
   }
 }
+
+Deno.serve(handleFinOpsCheck);
