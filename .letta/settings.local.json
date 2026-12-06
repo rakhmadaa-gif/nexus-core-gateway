@@ -3,7 +3,7 @@
   "sessionsByServer": {
     "api.letta.com": {
       "agentId": "agent-6d96a929-e53f-44f4-bced-c30e45b503ff",
-      "conversationId": "conv-c0295c12-fcd1-4384-8701-2d48871ab81f"
+      "conversationId": "conv-75d41511-87d7-4c22-b120-9b35634f959c"
     },
     "local:/home/codespace/.letta/lc-local-backend": {
       "agentId": "agent-local-9f5dc1f6-f31e-4bb1-9cc5-a98a6eff5d82",
@@ -12,6 +12,6 @@
   },
   "lastSession": {
     "agentId": "agent-6d96a929-e53f-44f4-bced-c30e45b503ff",
-    "conversationId": "conv-c0295c12-fcd1-4384-8701-2d48871ab81f"
+    "conversationId": "conv-75d41511-87d7-4c22-b120-9b35634f959c"
   }
 }

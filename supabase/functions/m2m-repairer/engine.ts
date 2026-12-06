@@ -41,8 +41,15 @@ async function callLLMInternal(payload: any): Promise<string> {
 
   const response = await fetch(Deno.env.get("NEXUS_GATEWAY2")!, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: { 
+      "Content-Type": "application/json",
+      "X-Nexus-Service": "m2m-repairer"
+    },
+    body: JSON.stringify({
+        model: "gemini-3.1-flash-lite",
+        temperature: 0.1,
+        payload: payload
+    }),
     signal: controller.signal,
   });
 

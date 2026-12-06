@@ -31,6 +31,6 @@ jobs:
       - name: Deploy Edge Functions
         run: |
           supabase functions deploy m2m-finops --no-verify-jwt --yes
-          supabase functions deploy m2m-repairer --yes
+          supabase functions deploy m2m-repairer --no-verify-jwt --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SB_ACCESS_TOKEN }}

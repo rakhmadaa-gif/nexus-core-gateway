@@ -1,9 +1,11 @@
-/**
- * DRAF: supabase/functions/m2m-repairer/index.ts
- * Fungsi: Entry point M2M Repairer, HMAC Security Gate, & Retry Orchestrator
- */
-
+import { createClient } from "npm:@supabase/supabase-js@2";
 import { executeRepair } from "./engine.ts";
+
+// Supabase client (service role) untuk audit/write
+const supabase = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+);
 
 async function verifyInternalRequest(req: Request, body: string): Promise<boolean> {
   const signature = req.headers.get("X-Nexus-Internal-Signature");
@@ -32,7 +34,19 @@ export async function handleRepairRequest(req: Request) {
       return new Response("Unauthorized", { status: 403 });
     }
 
-    const { payload } = JSON.parse(body);
+    const { incident_id, payload } = JSON.parse(body);
+
+    // IDEMPOTENSI: Cek status di cookie_jar_incidents sebelum proses
+    const { data: existing } = await supabase
+      .from("cookie_jar_incidents")
+      .select("status")
+      .eq("id", incident_id)
+      .maybeSingle();
+
+    if (existing?.status === "REPAIRED") {
+        return new Response(JSON.stringify({ status: "ALREADY_REPAIRED" }), { status: 200 });
+    }
+
     const MAX_ATTEMPTS = 3;
     let result = { status: "FAIL", patch: null, summary: "Initial" };
 
@@ -40,9 +54,24 @@ export async function handleRepairRequest(req: Request) {
       result = await executeRepair(payload);
       
       if (result.status === "PASS") {
+        // TULIS HASIL KE DB
+        await supabase.from("cookie_jar_incidents").update({
+            status: "REPAIRED",
+            repair_patch: result.patch,
+            repair_summary: result.summary,
+            repair_attempts: attempt
+        }).eq("id", incident_id);
+
         return new Response(JSON.stringify({ ...result, attempt, settlement: "TRIGGER" }), { status: 200 });
       }
     }
+
+    // TULIS HASIL FAIL KE DB
+    await supabase.from("cookie_jar_incidents").update({
+        status: "FAILED_REPAIR",
+        repair_summary: result.summary,
+        repair_attempts: MAX_ATTEMPTS
+    }).eq("id", incident_id);
 
     return new Response(JSON.stringify({ ...result, attempt: MAX_ATTEMPTS, settlement: "ABORT" }), { status: 200 });
   } catch (e) {
