@@ -1,0 +1,8 @@
+{
+  "name": "m2m-repairer",
+  "version": "1.0.0",
+  "description": "Nexus M2M Repairer Engine",
+  "compilerOptions": {
+    "nodeModulesDir": "auto"
+  }
+}
