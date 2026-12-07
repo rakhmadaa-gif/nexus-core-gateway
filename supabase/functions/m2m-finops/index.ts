@@ -8,105 +8,62 @@ function getSupabase() {
   );
 }
 
-async function getRuleConfig(supabase: any, tier: string) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4000);
-
-  try {
-    const { data, error } = await supabase
-      .from("cookie_jar_rules")
-      .select("rule_config")
-      .eq("tier_name", tier)
-      .maybeSingle()
-      .abortSignal(controller.signal);
-
-    if (error || !data) return null;
-    return data.rule_config;
-  } catch (e: any) {
-    if (e?.name === "AbortError" || e?.message?.includes("aborted")) {
-      console.error("[FINOPS_TIMEOUT] getRuleConfig aborted for tier:", tier);
-    }
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
+async function verifyPayment(paymentTxHash: string, amount: number) {
+  // Panggil facilitator x402 untuk validasi Tx
+  const response = await fetch(`${Deno.env.get("X402_FACILITATOR_URL")}/verify/${paymentTxHash}`, {
+    headers: { "Authorization": `Bearer ${Deno.env.get("X402_API_KEY")}` }
+  });
+  const data = await response.json();
+  return data.valid && data.amount >= amount;
 }
 
-async function logIncident(
-  supabase: any,
-  tier: string,
-  reason: string,
-  payloadSize: number,
-  rule?: any
-) {
-  try {
-    const ceilingLimit =
-      typeof rule?.max_payload_lines === "number"
-        ? rule.max_payload_lines
-        : typeof rule?.target_price_usd === "number"
-        ? rule.target_price_usd
-        : 0;
-
-    const { error } = await supabase.from("cookie_jar_incidents").insert({
-      client_id: tier,
-      tier,
-      reason,
-      payload_size: payloadSize,
-      spent_at_trigger: payloadSize,
-      ceiling_limit: ceilingLimit,
-      created_at: new Date().toISOString(),
-    });
-
-    if (error) {
-      console.error("[LOG_ERROR] Failed inserting cookie_jar_incidents:", error);
-    }
-  } catch (e) {
-    console.error("[LOG_ERROR]", e);
-  }
+async function getRuleConfig(supabase: any, tier: string) {
+  const { data } = await supabase
+    .from("cookie_jar_rules")
+    .select("rule_config")
+    .eq("tier_name", tier)
+    .maybeSingle();
+  return data?.rule_config;
 }
 
 export async function handleFinOpsCheck(req: Request) {
   try {
     const body = await req.json().catch(() => null);
-    if (!body) {
-      return new Response(
-        JSON.stringify({ allowed: false, error: "Invalid JSON payload" }),
-        { status: 400 }
-      );
-    }
+    const { tier, payloadSize, paymentTxHash, idempotencyKey } = body;
 
-    const { tier, payloadSize } = body;
-    if (!tier || typeof payloadSize !== "number") {
-      return new Response(
-        JSON.stringify({ allowed: false, error: "Invalid request payload" }),
-        { status: 400 }
-      );
+    if (!tier || typeof payloadSize !== "number" || !paymentTxHash || !idempotencyKey) {
+      return new Response(JSON.stringify({ allowed: false, error: "Missing required fields" }), { status: 400 });
     }
 
     const supabase = getSupabase();
-    const rule = await getRuleConfig(supabase, tier);
-    if (!rule) {
-      return new Response(
-        JSON.stringify({ allowed: false, error: "Rule configuration not found" }),
-        { status: 404 }
-      );
-    }
+    
+    // Verifikasi x402 payment
+    const isPaid = await verifyPayment(paymentTxHash, payloadSize * 0.01); // 1 unit = 0.01 USD
+    if (!isPaid) return new Response(JSON.stringify({ allowed: false, error: "Payment verification failed" }), { status: 402 });
 
+    // Idempotency check
+    const { data: existing } = await supabase.from("cookie_jar_incidents").select("id").eq("idempotency_key", idempotencyKey).maybeSingle();
+    if (existing) return new Response(JSON.stringify({ allowed: false, error: "Duplicate idempotency key" }), { status: 409 });
+
+    const rule = await getRuleConfig(supabase, tier);
     const evaluation = evaluateMargin(payloadSize, rule);
+    
     if (!evaluation.allowed) {
-      await logIncident(supabase, tier, evaluation.reason!, payloadSize, rule);
-      return new Response(
-        JSON.stringify({ allowed: false, error: evaluation.reason }),
-        { status: 403 }
-      );
+      await supabase.from("cookie_jar_incidents").insert({
+        tier,
+        payload_size: payloadSize,
+        idempotency_key: idempotencyKey,
+        payment_tx_hash: paymentTxHash,
+        payment_status: 'SETTLED',
+        settled_amount_usd: payloadSize * 0.01,
+        created_at: new Date().toISOString()
+      });
+      return new Response(JSON.stringify({ allowed: false, error: evaluation.reason }), { status: 403 });
     }
 
     return new Response(JSON.stringify({ allowed: true }), { status: 200 });
-  } catch (_e) {
-    return new Response(
-      JSON.stringify({ allowed: false, error: "Internal processing error" }),
-      { status: 500 }
-    );
+  } catch (e) {
+    return new Response(JSON.stringify({ allowed: false, error: "Internal processing error" }), { status: 500 });
   }
 }
 
