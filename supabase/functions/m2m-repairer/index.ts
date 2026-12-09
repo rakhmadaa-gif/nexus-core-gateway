@@ -36,16 +36,29 @@ export async function handleRepairRequest(req: Request) {
 
     const { incident_id, payload } = JSON.parse(body);
 
-    // IDEMPOTENSI: Cek status di cookie_jar_incidents sebelum proses
+    // IDEMPOTENSI: Cek status dan data insiden di cookie_jar_incidents sebelum proses
     const { data: existing } = await supabase
       .from("cookie_jar_incidents")
-      .select("status")
-      .eq("id", incident_id)
+      .select("status, max_price_usd, tier")
+      .eq("incident_id", incident_id)
       .maybeSingle();
 
     if (existing?.status === "REPAIRED") {
         return new Response(JSON.stringify({ status: "ALREADY_REPAIRED" }), { status: 200 });
     }
+
+    // Helper penentuan settled_amount_usd berdasarkan tier atau max_price_usd
+    const getSettledAmount = (incData: any) => {
+        if (incData?.max_price_usd && Number(incData.max_price_usd) > 0) {
+            return Number(incData.max_price_usd);
+        }
+        const tierMap: Record<string, number> = {
+            "T1": 0.05,
+            "T2": 0.15,
+            "T3": 0.35
+        };
+        return tierMap[incData?.tier] ?? 0.05;
+    };
 
     const MAX_ATTEMPTS = 3;
     let result = { status: "FAIL", patch: null, summary: "Initial" };
@@ -59,8 +72,10 @@ export async function handleRepairRequest(req: Request) {
             status: "REPAIRED",
             repair_patch: result.patch,
             repair_summary: result.summary,
-            repair_attempts: attempt
-        }).eq("id", incident_id);
+            repair_attempts: attempt,
+            payment_status: "SETTLED",
+            settled_amount_usd: getSettledAmount(existing)
+        }).eq("incident_id", incident_id);
 
         return new Response(JSON.stringify({ ...result, attempt, settlement: "TRIGGER" }), { status: 200 });
       }
@@ -70,8 +85,10 @@ export async function handleRepairRequest(req: Request) {
     await supabase.from("cookie_jar_incidents").update({
         status: "FAILED_REPAIR",
         repair_summary: result.summary,
-        repair_attempts: MAX_ATTEMPTS
-    }).eq("id", incident_id);
+        repair_attempts: MAX_ATTEMPTS,
+        payment_status: "ZERO_CHARGE",
+        settled_amount_usd: 0
+    }).eq("incident_id", incident_id);
 
     return new Response(JSON.stringify({ ...result, attempt: MAX_ATTEMPTS, settlement: "ABORT" }), { status: 200 });
   } catch (e) {
