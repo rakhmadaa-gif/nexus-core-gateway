@@ -5803,7 +5803,8 @@ function m2mSuccess(
   };
   // Langkah 2: Corong trafik otomatis dari agen pemindai ke M2M Repairer ($0.05 USDC)
   if (!serviceType.startsWith("repairer")) {
-    const advisories = Array.isArray(data.advisories) ? data.advisories : [];
+    const factsObj = (data.facts && typeof data.facts === "object") ? data.facts as Record<string, unknown> : {};
+    const advisories = Array.isArray(data.advisories) ? data.advisories : (Array.isArray(factsObj.advisories) ? factsObj.advisories : []);
     const findings = Array.isArray(data.findings) ? data.findings : [];
     const vulns = Array.isArray(data.vulnerabilities) ? data.vulnerabilities : [];
     const score = typeof data.fitness_score === "number" ? data.fitness_score : (typeof data.score === "number" ? data.score : 100);
