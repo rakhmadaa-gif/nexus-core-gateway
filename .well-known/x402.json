@@ -1,58 +1,40 @@
 {
   "x402Version": 2,
-  "service": "nexus-gateway",
-  "description": "M2M legal-code gateway for Web3: EVM Sentinel static security scans (quick $0.05 / deep $0.50), Solidity security dry-run engine (9+ breach scenarios, gas asymmetry ratio, ERC-4626 vault awareness), bilingual EN/ID legal-code contract generation, structured data payloads.",
-  "base_url": "https://xibzsthfrbomefnvbicb.supabase.co/functions/v1/hello-world",
-  "networks": [
-    "eip155:137",
-    "eip155:8453"
-  ],
-  "assets": {
-    "eip155:137": {
+  "name": "Nexus M2M Autonomous Repair & Security Gateway",
+  "description": "Machine-to-machine dependency fitness attestation, EVM security scanning, and zero-charge-protected automated code remediation.",
+  "treasury": "0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5",
+  "supportedNetworks": [
+    {
+      "network": "eip155:8453",
+      "name": "Base Mainnet",
+      "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "symbol": "USDC",
-      "address": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
       "decimals": 6
     },
-    "eip155:8453": {
+    {
+      "network": "eip155:137",
+      "name": "Polygon Mainnet",
+      "asset": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
       "symbol": "USDC",
-      "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "decimals": 6
     }
-  },
-  "payTo": "0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5",
+  ],
   "endpoints": [
     {
-      "path": "/evm-sentinel/v1/scan-quick",
+      "path": "/x402/fitness",
       "method": "POST",
-      "price": "50000",
-      "price_display": "$0.05 USDC",
-      "description": "Quick static security scan: risk_score, breach_scenarios, action ALLOW|BLOCK. Read-only, no wallet approval required.",
-      "input": { "solidity_code": "string (20-150000 chars)" },
-      "output": ["risk_score", "breach_scenarios", "gas_ratio", "action", "honeypot_indicators", "cache"]
-    },
-    {
-      "path": "/evm-sentinel/v1/scan-deep",
-      "method": "POST",
-      "price": "500000",
-      "price_display": "$0.50 USDC",
-      "description": "Deep scan: adds BS-010 Permit2 wallet-drainer detection + BS-011 arbitrage-execution manipulation analysis with per-scenario detail.",
-      "input": { "solidity_code": "string (20-150000 chars)" },
-      "output": ["risk_score", "breach_scenarios", "scenario_detail", "gas_ratio", "action", "cache"]
+      "url": "https://workers.dev/x402/fitness",
+      "priceUsdc": "0.05",
+      "description": "Dependency fitness & CVE/GHSA attestation with EIP-712 provenance and automated remediation handoff.",
+      "nextRecommendedAction": "POST /repairer/v1/fix"
     },
     {
       "path": "/repairer/v1/fix",
       "method": "POST",
-      "price": "50000",
-      "price_display": "$0.05 USDC",
-      "description": "Autonomous M2M code & dependency patcher (ESM/CJS, lockfile drift, schema mismatch) with zero-charge guarantee on failed repair.",
-      "input": { "case_type": "string", "snippet": "string", "error_log": "string" },
-      "output": ["status", "case_detected", "attempts_used", "patch", "summary"]
+      "url": "https://workers.dev/repairer/v1/fix",
+      "priceUsdc": "0.05",
+      "pricingModel": "tiered_zero_charge_on_failure",
+      "description": "Autonomous M2M patch generator (Montir API). Settles $0.05 USDC only when status is REPAIRED; $0 ZERO_CHARGE if unresolved."
     }
-  ],
-  "keywords": ["honeypot-check", "drainer-detector", "risk-gate"],
-  "discovery": {
-    "manifest": "https://xibzsthfrbomefnvbicb.supabase.co/functions/v1/hello-world/manifest.json",
-    "openapi": "https://xibzsthfrbomefnvbicb.supabase.co/functions/v1/hello-world/openapi.json",
-    "llms_txt": "https://xibzsthfrbomefnvbicb.supabase.co/functions/v1/hello-world/llms.txt"
-  }
+  ]
 }

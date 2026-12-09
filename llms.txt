@@ -1,0 +1,19 @@
+# Nexus M2M Gateway
+
+> Autonomous Machine-to-Machine (M2M) Security Sentinel, Dependency Fitness Attestor, and Automated Patch Repairer powered by x402 micro-payments (Base Mainnet & Polygon USDC).
+
+## Base URL
+https://workers.dev
+
+## Core Paid Services (x402 Protocol)
+- **Dependency Fitness Attestation** (`POST /x402/fitness` — $0.05 USDC): Scans npm/PyPI/Cargo packages for CVEs and license risks. Returns signed EIP-712 attestation and an automatic `recommended_action` payload pointing to the repairer service when issues are detected.
+- **M2M Automated Repairer / Montir API** (`POST /repairer/v1/fix` — $0.05 USDC Tier 1): Generates deterministic patches for broken dependencies or build errors. Protected by Zero-Charge guarantee ($0 charged if status is `FAILED_REPAIR`).
+
+## Payment Networks (USDC)
+- **Base Mainnet (`eip155:8453`)**: USDC Contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`
+- **Polygon Mainnet (`eip155:137`)**: USDC Contract `0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359`
+- **Treasury**: `0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5`
+
+## Discovery Manifests
+- `https://workers.dev/.well-known/x402.json`
+- `https://workers.dev/.well-known/agent.json`
