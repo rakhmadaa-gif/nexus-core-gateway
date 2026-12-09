@@ -5834,10 +5834,7 @@ function m2mSuccess(
   );
   if (att) {
     envelope.attestation = att;
-    const paymentNetwork = payment?.network || "eip155:137";
-    if (paymentNetwork.toLowerCase() === "eip155:137") {
-      logAttestationForAnchor(att, serviceType);
-    }
+    logAttestationForAnchor(att, serviceType);
   }
   // v5.18.0: Revenue Bell — wake the operator agent on real revenue (non-fatal).
   if (credits > 0) {
