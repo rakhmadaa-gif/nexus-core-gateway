@@ -5834,7 +5834,7 @@ function m2mSuccess(
   );
   if (att) {
     envelope.attestation = att;
-    const paymentNetwork = paymentResult?.network || "eip155:137";
+    const paymentNetwork = payment?.network || "eip155:137";
     if (paymentNetwork.toLowerCase() === "eip155:137") {
       logAttestationForAnchor(att, serviceType);
     }
