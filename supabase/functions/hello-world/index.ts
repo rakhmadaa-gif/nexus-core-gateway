@@ -5806,7 +5806,7 @@ function m2mSuccess(
     const advisories = Array.isArray(data.advisories) ? data.advisories : [];
     const findings = Array.isArray(data.findings) ? data.findings : [];
     const vulns = Array.isArray(data.vulnerabilities) ? data.vulnerabilities : [];
-    const score = typeof data.fitness_score === "number" ? data.fitness_score : 100;
+    const score = typeof data.fitness_score === "number" ? data.fitness_score : (typeof data.score === "number" ? data.score : 100);
     const hasIssues = advisories.length > 0 || findings.length > 0 || vulns.length > 0 || data.degraded === true || score < 100;
     if (hasIssues) {
       envelope.recommended_action = {
