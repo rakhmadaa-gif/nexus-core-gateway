@@ -5810,7 +5810,11 @@ function m2mSuccess(
     );
     if (att) {
       envelope.attestation = att;
-      logAttestationForAnchor(att, serviceType);
+      // v5.18.0: Anchor on-chain only for Polygon (eip155:137) to avoid blocking Base transactions
+      const paymentNetwork = paymentResult?.network || "eip155:137";
+      if (paymentNetwork.toLowerCase() === "eip155:137") {
+        logAttestationForAnchor(att, serviceType);
+      }
     }
   }
   // v5.18.0: Revenue Bell — wake the operator agent on real revenue (non-fatal).

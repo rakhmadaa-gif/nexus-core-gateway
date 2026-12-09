@@ -3,11 +3,21 @@
   "service": "nexus-gateway",
   "description": "M2M legal-code gateway for Web3: EVM Sentinel static security scans (quick $0.05 / deep $0.50), Solidity security dry-run engine (9+ breach scenarios, gas asymmetry ratio, ERC-4626 vault awareness), bilingual EN/ID legal-code contract generation, structured data payloads.",
   "base_url": "https://xibzsthfrbomefnvbicb.supabase.co/functions/v1/hello-world",
-  "network": "eip155:137",
-  "asset": {
-    "symbol": "USDC",
-    "address": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
-    "decimals": 6
+  "networks": [
+    "eip155:137",
+    "eip155:8453"
+  ],
+  "assets": {
+    "eip155:137": {
+      "symbol": "USDC",
+      "address": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+      "decimals": 6
+    },
+    "eip155:8453": {
+      "symbol": "USDC",
+      "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "decimals": 6
+    }
   },
   "payTo": "0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5",
   "endpoints": [

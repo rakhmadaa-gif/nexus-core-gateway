@@ -127,7 +127,7 @@ export function buildX402Accepts(
       | { env?: { get?: (k: string) => string | undefined } }
       | undefined;
     const flag = deno?.env?.get?.("BASE_ACCEPTS_ENABLED");
-    baseEnabled = flag === "true" || flag === "1";
+    baseEnabled = flag !== "false" && flag !== "0";
   } catch { /* flag off */ }
   if (baseEnabled) {
     const base = X402_CHAINS["eip155:8453"];

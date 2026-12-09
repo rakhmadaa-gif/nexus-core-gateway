@@ -15,6 +15,22 @@
 [![x402-list](https://x402-list.com/badge/nexus-gateway.svg?data=uptime)](https://x402-list.com/services/nexus-gateway)
 [![x402-list Fitness](https://x402-list.com/badge/nexus-fitness-attestation.svg?data=uptime)](https://x402-list.com/services/nexus-fitness-attestation)
 
+## M2M Autonomous Payment Quickstart (x402)
+
+```typescript
+import { x402Fetch } from "@x402/fetch";
+
+const response = await x402Fetch("https://xibzsthfrbomefnvbicb.supabase.co/functions/v1/hello-world", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    service_type: "structured_data",
+    params: { schema_type: "erc20_metadata", name: "BaseToken", symbol: "BTK", decimals: 18 }
+  }),
+  // Supports Polygon (eip155:137) or Base (eip155:8453) USDC settlement automatically
+});
+const data = await response.json();
+```
 ---
 
 ## ⚡ Proof It Works: The Engine Caught History's Most Expensive Bugs
