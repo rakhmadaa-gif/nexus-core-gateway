@@ -38,6 +38,15 @@
       "description": "Deep scan: adds BS-010 Permit2 wallet-drainer detection + BS-011 arbitrage-execution manipulation analysis with per-scenario detail.",
       "input": { "solidity_code": "string (20-150000 chars)" },
       "output": ["risk_score", "breach_scenarios", "scenario_detail", "gas_ratio", "action", "cache"]
+    },
+    {
+      "path": "/repairer/v1/fix",
+      "method": "POST",
+      "price": "50000",
+      "price_display": "$0.05 USDC",
+      "description": "Autonomous M2M code & dependency patcher (ESM/CJS, lockfile drift, schema mismatch) with zero-charge guarantee on failed repair.",
+      "input": { "case_type": "string", "snippet": "string", "error_log": "string" },
+      "output": ["status", "case_detected", "attempts_used", "patch", "summary"]
     }
   ],
   "keywords": ["honeypot-check", "drainer-detector", "risk-gate"],

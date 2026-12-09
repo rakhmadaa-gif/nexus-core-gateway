@@ -8568,7 +8568,59 @@ async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: "Method not allowed. Use POST with {repo}|{files} (+ optional {address})." }, 405);
   }
 
-  // v5.16.1: Legacy per-path service routes. x402-list declares one path per
+  // v5.19.0: /repairer/v1/fix — $0.05 USDC — Auto-patcher.
+  if (req.method === "POST" && docsRoute === "/repairer/v1/fix") {
+    return handleRepairerFixWithBilling(req);
+  }
+  if (req.method === "GET" && docsRoute === "/repairer/v1/fix") {
+    return jsonResponse({ error: "Method not allowed. Use POST with {case_type, snippet, error_log}." }, 405);
+  }
+
+  // Helper untuk repairer fix dengan billing x402
+  async function handleRepairerFixWithBilling(req: Request) {
+    const paymentSignature = req.headers.get("PAYMENT-SIGNATURE") || req.headers.get("X-PAYMENT");
+    if (!paymentSignature) {
+      return jsonResponse({ error: "Missing payment signature" }, 402);
+    }
+
+    const authRes = await verifyIncomingPayment(paymentSignature, 50000);
+    if (authRes) return authRes;
+    
+    const body = await req.json();
+    const { case_type, snippet, error_log } = body;
+    const payloadSize = snippet?.length || 0;
+    
+    // 2. Panggil M2M FinOps
+    const finOpsRes = await fetch(Deno.env.get("M2M_FINOPS_URL")!, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tier: "T1", payloadSize })
+    });
+    const finOpsData = await finOpsRes.json();
+    if (!finOpsRes.ok) return jsonResponse(finOpsData, finOpsRes.status as any);
+
+    // 3. Panggil M2M Repairer dengan incident_id
+    const timestamp = Date.now().toString();
+    const repairPayload = JSON.stringify({ 
+        incident_id: finOpsData.incident_id, 
+        payload: { case_type, snippet, error_log } 
+    });
+    const signature = await signHMAC(repairPayload + timestamp);
+    
+    const repairRes = await fetch(Deno.env.get("M2M_REPAIRER_URL")!, {
+      method: "POST",
+      headers: { "X-Nexus-Internal-Signature": signature, "X-Nexus-Timestamp": timestamp },
+      body: repairPayload
+    });
+    const repairData = await repairRes.json();
+
+    // 4. Settlement hanya jika berhasil
+    if (repairData.status === "REPAIRED" || repairData.status === "PASS" || repairData.status === "ALREADY_REPAIRED") {
+      await settleTransferWithAuthorization(paymentSignature, 50000);
+    }
+    
+    return jsonResponse(repairData, 200);
+  }
   // service and the monitor probes each path bare — it must receive a 402
   // priced at THAT service's price. These paths previously fell through to
   // the catch-all and all answered at the structured_data price ($0.20).
