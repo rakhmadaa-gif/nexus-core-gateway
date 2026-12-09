@@ -29,7 +29,8 @@ async function getRuleConfig(supabase: any, tier: string) {
 export async function handleFinOpsCheck(req: Request) {
   try {
     const body = await req.json().catch(() => null);
-    const { tier, payloadSize, paymentTxHash, idempotencyKey } = body;
+    const { tier, payloadSize, paymentTxHash, idempotencyKey, client_wallet, clientWallet } = body;
+    const resolvedClientWallet = client_wallet || clientWallet || null;
 
     if (!tier || typeof payloadSize !== "number" || !paymentTxHash || !idempotencyKey) {
       return new Response(JSON.stringify({ allowed: false, error: "Missing required fields" }), { status: 400 });
@@ -52,6 +53,7 @@ export async function handleFinOpsCheck(req: Request) {
       await supabase.from("cookie_jar_incidents").insert({
         tier,
         payload_size: payloadSize,
+        client_wallet: resolvedClientWallet,
         idempotency_key: idempotencyKey,
         payment_tx_hash: paymentTxHash,
         payment_status: 'SETTLED',
@@ -61,7 +63,19 @@ export async function handleFinOpsCheck(req: Request) {
       return new Response(JSON.stringify({ allowed: false, error: evaluation.reason }), { status: 403 });
     }
 
-    return new Response(JSON.stringify({ allowed: true }), { status: 200 });
+    // Catat rekam jejak pada jalur sukses (200) secara aman
+    const { data: record } = await supabase.from("cookie_jar_incidents").insert({
+      tier,
+      payload_size: payloadSize,
+      client_wallet: resolvedClientWallet,
+      idempotency_key: idempotencyKey,
+      payment_tx_hash: paymentTxHash,
+      payment_status: 'PENDING',
+      settled_amount_usd: 0,
+      created_at: new Date().toISOString()
+    }).select('incident_id').maybeSingle();
+
+    return new Response(JSON.stringify({ allowed: true, incident_id: record?.incident_id ?? record?.id }), { status: 200 });
   } catch (e) {
     return new Response(JSON.stringify({ allowed: false, error: "Internal processing error" }), { status: 500 });
   }
