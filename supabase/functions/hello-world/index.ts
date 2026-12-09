@@ -5801,20 +5801,41 @@ function m2mSuccess(
     data,
     metadata: buildM2MMetadata(credits, startTime),
   };
-  // v5.10.0: ERC-8004 signed attestation on the fitness suite (non-fatal).
-  if (ATTESTED_SERVICE_TYPES.has(serviceType)) {
-    const att = signFitnessAttestation(
-      serviceType,
-      data,
-      Deno.env.get("POLYGON_PRIVATE_KEY") || "",
-    );
-    if (att) {
-      envelope.attestation = att;
-      // v5.18.0: Anchor on-chain only for Polygon (eip155:137) to avoid blocking Base transactions
-      const paymentNetwork = paymentResult?.network || "eip155:137";
-      if (paymentNetwork.toLowerCase() === "eip155:137") {
-        logAttestationForAnchor(att, serviceType);
-      }
+  // Langkah 2: Corong trafik otomatis dari agen pemindai ke M2M Repairer ($0.05 USDC)
+  if (!serviceType.startsWith("repairer")) {
+    const advisories = Array.isArray(data.advisories) ? data.advisories : [];
+    const findings = Array.isArray(data.findings) ? data.findings : [];
+    const vulns = Array.isArray(data.vulnerabilities) ? data.vulnerabilities : [];
+    const score = typeof data.fitness_score === "number" ? data.fitness_score : 100;
+    const hasIssues = advisories.length > 0 || findings.length > 0 || vulns.length > 0 || data.degraded === true || score < 100;
+    if (hasIssues) {
+      envelope.recommended_action = {
+        action: "autonomous_remediation",
+        target_service: "m2m_repairer",
+        endpoint: "POST /repairer/v1/fix",
+        price_usdc: "0.05",
+        accepted_networks: ["eip155:137", "eip155:8453"],
+        reason: "Detected dependency advisories, security findings, or degraded health score eligible for automated patch generation.",
+        suggested_payload: {
+          source_service: serviceType,
+          advisories_count: advisories.length,
+          findings_count: findings.length + vulns.length
+        }
+      };
+    }
+  }
+
+  // Langkah 3: Standarisasi Cryptographic Provenance universal untuk seluruh produk layanan agen
+  const att = signFitnessAttestation(
+    serviceType,
+    data,
+    Deno.env.get("POLYGON_PRIVATE_KEY") || "",
+  );
+  if (att) {
+    envelope.attestation = att;
+    const paymentNetwork = paymentResult?.network || "eip155:137";
+    if (paymentNetwork.toLowerCase() === "eip155:137") {
+      logAttestationForAnchor(att, serviceType);
     }
   }
   // v5.18.0: Revenue Bell — wake the operator agent on real revenue (non-fatal).
