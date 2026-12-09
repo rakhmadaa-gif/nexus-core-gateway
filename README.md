@@ -20,7 +20,7 @@
 ```typescript
 import { x402Fetch } from "@x402/fetch";
 
-const response = await x402Fetch("https://xibzsthfrbomefnvbicb.supabase.co/functions/v1/hello-world", {
+const response = await x402Fetch("https://nexus-m2m-gateway.rakhmadaa.workers.dev", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
