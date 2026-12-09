@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "name": "Nexus M2M Repairer & Fitness Sentinel",
-  "url": "https://workers.dev",
+  "url": "https://undefined.workers.dev",
   "provider": {
     "organization": "Nexus Core Gateway",
     "contact": "rakhmadaa@gmail.com"
@@ -24,14 +24,14 @@
     {
       "id": "dependency_fitness_audit",
       "name": "Dependency Fitness & Vulnerability Attestation",
-      "endpoint": "https://workers.dev/x402/fitness",
+      "endpoint": "https://undefined.workers.dev/x402/fitness",
       "price_usdc": "0.05",
       "chains_to": "autonomous_code_repair"
     },
     {
       "id": "autonomous_code_repair",
       "name": "M2M Automated System & Dependency Repairer",
-      "endpoint": "https://workers.dev/repairer/v1/fix",
+      "endpoint": "https://undefined.workers.dev/repairer/v1/fix",
       "price_usdc": "0.05",
       "guarantee": "ZERO_CHARGE ($0) on FAILED_REPAIR"
     }

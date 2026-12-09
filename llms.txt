@@ -3,7 +3,7 @@
 > Autonomous Machine-to-Machine (M2M) Security Sentinel, Dependency Fitness Attestor, and Automated Patch Repairer powered by x402 micro-payments (Base Mainnet & Polygon USDC).
 
 ## Base URL
-https://workers.dev
+https://undefined.workers.dev
 
 ## Core Paid Services (x402 Protocol)
 - **Dependency Fitness Attestation** (`POST /x402/fitness` — $0.05 USDC): Scans npm/PyPI/Cargo packages for CVEs and license risks. Returns signed EIP-712 attestation and an automatic `recommended_action` payload pointing to the repairer service when issues are detected.
@@ -15,5 +15,5 @@ https://workers.dev
 - **Treasury**: `0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5`
 
 ## Discovery Manifests
-- `https://workers.dev/.well-known/x402.json`
-- `https://workers.dev/.well-known/agent.json`
+- `https://undefined.workers.dev/.well-known/x402.json`
+- `https://undefined.workers.dev/.well-known/agent.json`

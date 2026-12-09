@@ -23,7 +23,7 @@
     {
       "path": "/x402/fitness",
       "method": "POST",
-      "url": "https://workers.dev/x402/fitness",
+      "url": "https://undefined.workers.dev/x402/fitness",
       "priceUsdc": "0.05",
       "description": "Dependency fitness & CVE/GHSA attestation with EIP-712 provenance and automated remediation handoff.",
       "nextRecommendedAction": "POST /repairer/v1/fix"
@@ -31,7 +31,7 @@
     {
       "path": "/repairer/v1/fix",
       "method": "POST",
-      "url": "https://workers.dev/repairer/v1/fix",
+      "url": "https://undefined.workers.dev/repairer/v1/fix",
       "priceUsdc": "0.05",
       "pricingModel": "tiered_zero_charge_on_failure",
       "description": "Autonomous M2M patch generator (Montir API). Settles $0.05 USDC only when status is REPAIRED; $0 ZERO_CHARGE if unresolved."
