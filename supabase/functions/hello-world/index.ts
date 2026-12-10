@@ -8623,6 +8623,29 @@ async function handler(req: Request): Promise<Response> {
         maxTimeoutSeconds: 300,
         extra: { name: "USD Coin" },
       }),
+      extensions: {
+        bazaar: {
+          info: {
+            input: {
+              type: "http",
+              method: "POST",
+              bodyType: "json",
+              body: {
+                code: "const unusedVar = 42;",
+                issue: "Remove unused variable"
+              }
+            },
+            output: {
+              type: "json",
+              example: {
+                status: "REPAIRED",
+                patch: "// repaired code",
+                summary: "Removed unused variable"
+              }
+            }
+          }
+        }
+      },
     };
     const x402Json = JSON.stringify(x402PaymentRequired);
     const x402Bytes = new TextEncoder().encode(x402Json);
