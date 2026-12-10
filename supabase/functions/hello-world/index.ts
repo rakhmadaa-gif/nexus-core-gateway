@@ -8677,8 +8677,8 @@ async function handler(req: Request): Promise<Response> {
         { network: "eip155:137", name: "Polygon Mainnet", asset: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", symbol: "USDC", decimals: 6 },
       ],
       endpoints: [
-        { path: "/x402/fitness", method: "POST", url: "https://workers.dev/x402/fitness", priceUsdc: "0.05", nextRecommendedAction: "POST /repairer/v1/fix" },
-        { path: "/repairer/v1/fix", method: "POST", url: "https://workers.dev/repairer/v1/fix", priceUsdc: "0.05", pricingModel: "tiered_zero_charge_on_failure" },
+        { path: "/x402/fitness", method: "POST", url: "https://nexus-m2m-gateway.rakhmadaa.workers.dev/x402/fitness", priceUsdc: "0.05", nextRecommendedAction: "POST /repairer/v1/fix" },
+        { path: "/repairer/v1/fix", method: "POST", url: "https://nexus-m2m-gateway.rakhmadaa.workers.dev/repairer/v1/fix", priceUsdc: "0.05", pricingModel: "tiered_zero_charge_on_failure" },
       ],
     }, 200);
   }
