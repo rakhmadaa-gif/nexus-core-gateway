@@ -8621,7 +8621,7 @@ async function handler(req: Request): Promise<Response> {
         amount: "50000",
         payTo: "0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5",
         maxTimeoutSeconds: 300,
-        extra: { name: "USD Coin" },
+        extra: { name: "USD Coin", version: "2" },
       }),
       extensions: {
         bazaar: {
