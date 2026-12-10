@@ -8610,7 +8610,7 @@ async function handler(req: Request): Promise<Response> {
       x402Version: 2,
       error: "Payment required",
       resource: {
-        url: "/repairer/v1/fix",
+        url: "https://nexus-m2m-gateway.rakhmadaa.workers.dev/repairer/v1/fix",
         description: "Nexus Autonomous M2M Repairer — deterministic code remediation with tiered zero-charge protection",
         mimeType: "application/json",
       },
