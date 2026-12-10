@@ -8604,10 +8604,7 @@ async function handler(req: Request): Promise<Response> {
 
   // Helper untuk repairer fix dengan billing x402
   async function handleRepairerFixWithBilling(req: Request) {
-    const paymentSignature = req.headers.get("PAYMENT-SIGNATURE") || req.headers.get("X-PAYMENT");
-    if (!paymentSignature) {
-      return jsonResponse({ error: "Missing payment signature" }, 402);
-    }
+    const paymentSignature = req.headers.get("PAYMENT-SIGNATURE") || req.headers.get("X-PAYMENT") || "";
 
     const authRes = await verifyIncomingPayment(paymentSignature, 50000);
     if (authRes) return authRes;
