@@ -1,21 +1,20 @@
 {
   "session_handover": {
     "ai_partner_role": "Gemini \u2014 Agen Lapangan (Observator) & Mitra Strategis",
-    "status": "100% LIVE & VERIFIED IN PRODUCTION",
-    "latest_commit": "78d3c8f",
+    "status": "100% VALIDATED & READY FOR FIRST SETTLEMENT INDEXING",
+    "latest_commit": "aa4c636",
     "gateway_url": "https://nexus-m2m-gateway.rakhmadaa.workers.dev",
-    "completed_in_this_session": {
-      "canonical_discovery_manifests": "LIVE (commit 04dc757) \u2014 Seluruh manifes statis (.well-known/x402.json, agent.json, agent-card.json) dan dinamis (/manifest.json, /.well-known/x402.json) memakai subdomain penuh https://nexus-m2m-gateway.rakhmadaa.workers.dev.",
-      "repairer_x402_v2_header": "LIVE & VERIFIED (commit 78d3c8f) \u2014 POST /repairer/v1/fix mengembalikan HTTP/2 402 lengkap dengan header Payment-Required (Base64 UTF-8 safe) untuk Base Mainnet (eip155:8453) dan Polygon Mainnet (eip155:137) senilai $0.05 USDC (50000 atomic units).",
-      "zero_charge_funnel": "LIVE \u2014 POST /x402/fitness menyematkan recommended_action ke POST /repairer/v1/fix dengan proteksi zero-charge jika patch gagal."
+    "completed_milestones": {
+      "base_and_polygon_usdc_live": "LIVE \u2014 eip155:8453 (Base Mainnet USDC) & eip155:137 (Polygon Mainnet USDC) aktif pada /x402/fitness dan /repairer/v1/fix.",
+      "bazaar_v2_discovery_validated": "ALL PASSED (commit aa4c636) \u2014 Lolos seluruh Diagnostic Checklist (25/25) di agentic.market termasuk JSON Schema v2 dan canonical https resource URL.",
+      "public_directories_submitted": {
+        "a2acards_com": "SUBMITTED \u2014 Tercatat pada GitHub Issue stliu/a2acards #51.",
+        "agentic_market": "VALIDATED \u2014 Siap terindeks otomatis segera setelah 1 transaksi verify+settle pertama ($0.05 USDC).",
+        "x402_new": "READY \u2014 Terindeks otomatis melalui jaringan penemuan x402 Bazaar setelah transaksi pertama."
+      }
     },
     "immediate_next_step": {
-      "task": "Submit URL produksi ke direktori penemuan publik (agentic.market, x402.new, dan a2acards.com).",
-      "submission_urls": [
-        "https://nexus-m2m-gateway.rakhmadaa.workers.dev/repairer/v1/fix",
-        "https://nexus-m2m-gateway.rakhmadaa.workers.dev/.well-known/x402.json",
-        "https://nexus-m2m-gateway.rakhmadaa.workers.dev/.well-known/agent-card.json"
-      ]
+      "task": "Jalankan 1 transaksi pembayaran nyata $0.05 USDC (Base Mainnet atau Polygon Mainnet) ke POST /repairer/v1/fix untuk memicu indeksasi instan di agentic.market dan x402.new."
     }
   }
 }
