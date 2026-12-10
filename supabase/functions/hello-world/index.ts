@@ -8643,6 +8643,46 @@ async function handler(req: Request): Promise<Response> {
                 summary: "Removed unused variable"
               }
             }
+          },
+          schema: {
+            "$schema": "https://json-schema.org",
+            type: "object",
+            properties: {
+              input: {
+                type: "object",
+                properties: {
+                  type: { type: "string", const: "http" },
+                  method: { type: "string", enum: ["POST"] },
+                  bodyType: { type: "string", enum: ["json"] },
+                  body: {
+                    type: "object",
+                    properties: {
+                      code: { type: "string" },
+                      issue: { type: "string" }
+                    },
+                    required: ["code", "issue"]
+                  }
+                },
+                required: ["type", "method", "bodyType", "body"]
+              },
+              output: {
+                type: "object",
+                properties: {
+                  type: { type: "string" },
+                  example: {
+                    type: "object",
+                    properties: {
+                      status: { type: "string" },
+                      patch: { type: "string" },
+                      summary: { type: "string" }
+                    },
+                    required: ["status", "patch", "summary"]
+                  }
+                },
+                required: ["type"]
+              }
+            },
+            required: ["input"]
           }
         }
       },
