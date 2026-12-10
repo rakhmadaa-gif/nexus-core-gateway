@@ -8605,6 +8605,36 @@ async function handler(req: Request): Promise<Response> {
   // Helper untuk repairer fix dengan billing x402
   async function handleRepairerFixWithBilling(req: Request) {
     const paymentSignature = req.headers.get("PAYMENT-SIGNATURE") || req.headers.get("X-PAYMENT") || "";
+  if (!paymentSignature) {
+    const x402PaymentRequired = {
+      x402Version: 2,
+      error: "Payment required",
+      resource: {
+        url: "/repairer/v1/fix",
+        description: "Nexus Autonomous M2M Repairer — deterministic code remediation with tiered zero-charge protection",
+        mimeType: "application/json",
+      },
+      accepts: buildX402Accepts({
+        scheme: "exact",
+        network: "eip155:137",
+        asset: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+        amount: "50000",
+        payTo: "0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5",
+        maxTimeoutSeconds: 300,
+        extra: { name: "USD Coin" },
+      }),
+    };
+    const encodedHeader = btoa(JSON.stringify(x402PaymentRequired));
+    return new Response(JSON.stringify({ error: "Missing payment signature", x402: x402PaymentRequired }), {
+      status: 402,
+      headers: {
+        "Content-Type": "application/json",
+        "Payment-Required": encodedHeader,
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "Payment-Required, PAYMENT-RESPONSE",
+      },
+    });
+  }
 
     const authRes = await verifyIncomingPayment(paymentSignature, 50000);
     if (authRes) return authRes;
