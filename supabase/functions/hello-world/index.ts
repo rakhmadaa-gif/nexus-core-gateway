@@ -8624,7 +8624,9 @@ async function handler(req: Request): Promise<Response> {
         extra: { name: "USD Coin" },
       }),
     };
-    const encodedHeader = btoa(JSON.stringify(x402PaymentRequired));
+    const x402Json = JSON.stringify(x402PaymentRequired);
+    const x402Bytes = new TextEncoder().encode(x402Json);
+    const encodedHeader = btoa(String.fromCharCode(...x402Bytes));
     return new Response(JSON.stringify({ error: "Missing payment signature", x402: x402PaymentRequired }), {
       status: 402,
       headers: {
