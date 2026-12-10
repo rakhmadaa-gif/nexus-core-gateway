@@ -524,6 +524,11 @@ const NODE_MANIFEST = {
       billing: "3.50 USDC per call (x402 exact, eip155:137)",
       auth: "x-client-id header required",
     },
+    "POST /repairer/v1/fix": {
+      description: "Autonomous M2M Patch Generator (Montir API) — deterministic patch synthesis with tiered zero-charge protection (settles $0.05 USDC only when status is REPAIRED; $0 ZERO_CHARGE if unresolved).",
+      billing: "0.05 USDC per repaired fix (x402 exact, eip155:8453 Base Mainnet & eip155:137 Polygon Mainnet)",
+      auth: "x-client-id header required",
+    },
     "POST /": {
       description: "Core payload engine (paid, requires x-client-id)",
       billing: "per-service USDC charge (x402 exact, eip155:137)",
@@ -638,7 +643,9 @@ const NODE_MANIFEST = {
     version: "v5.18.1-frontier (Gas Bahasa: lockfile/manifest ingestion expanded to 10 formats — PHP composer.lock + composer.json manifest (Packagist), Dart pubspec.lock (Pub, hosted pub.dev packages only — sdk/path/git skipped), Ruby Gemfile.lock (RubyGems, platform suffixes stripped); CycloneDX SBOM purl types now spec-correct (npm, pypi, golang, cargo, composer, pub, gem); repo auto-extract checks 11 root candidates; Multi-chain x402 settlement: PAYMENT-SIGNATURE handler settles on the chain named in the payment payload — Polygon PoS + Base (Base accept advertised only while BASE_ACCEPTS_ENABLED=true; settlement needs treasury ETH on Base for gas); payer-derived settlement client ids: anonymous x402 clients get stable x402-payer-<address> credit buckets instead of a shared x402-anonymous bucket; fitness free trial: first $0.05 fitness attestation call free, 1x per client; GET /badge shields.io-compatible live attestation counter + GET /v1/balance self-service credit balance; Revenue Bell: per-transaction webhook wakes the operator agent when real revenue lands); W6 Fitness Forensic: POST /x402/fitness/forensic $3.50 — Full + top-3 exploit scenarios (severity desc, scenario_id asc tie-break) + deterministic attack narratives (pure functions over detection evidence, no clock/RNG) + Amendment-A1 observable_impact (drain-class scoped, observed-state-not-prediction label) + Amendment-A2 IPFS dual-pin evidence bundle (Pinata+Filebase, CID in attestation resultHash; fewer than 2 pin legs = 422 DEGRADED_IPFS pre-billing); W7 Web2 Dependency Fitness: POST /x402/fitness now ingests pasted lockfiles/manifests — package-lock.json, yarn.lock, requirements.txt, Pipfile.lock, go.mod, Cargo.lock — and auto-extracts dependency manifests from {repo} mode; exact lockfile versions passed to OSV (fewer false positives), querybatch for large lists, merged cap 250 packages, resolution provenance disclosed per package (input/lockfile/manifest/unpinned), 400 pre-billing LOCKFILE_PARSE_FAILED/LOCKFILE_TOO_LARGE; v5.14.3: BS-008 regime map + Berachain (80094)/Bepolia (80069) → eip7883 probe-verified — Protocol Review #7 correction, zero behavior change for other chains; v5.14.2: BS-015 HyperCore porting trap — HyperEVM review #6 class: calls to HyperCore read precompiles 0x0800-0x0813 / CoreWriter 0x3333...3333 graded chain-aware: high on known non-HyperEVM chains (revert-on-decode or silent zeros), medium without verifiable chain hint, clean on hyperevm 999/998; deployable=false when high. v5.14.1: validator balance checks now strip strings+comments (real-world false-422 fix); BS-014 v2: per-proposal upper-bound voting window recognized as existence guard (genyleap class), stored enum-state field with inert zero-default recognized (SoSoValue class); v5.14.0: Phantom Vote detection — Confetti GHSA-3g9w-x8qp-2qpq class: public vote-casting entry points taking proposalId without proposal-existence verification flagged HIGH; guards recognized across transitive call closure: .exists checks, NonexistentProposal-class reverts, counter-bounds, zero-deadline/snapshot==0 reverts; OZ Governor pattern clean, Confetti v6.21 vulnerable detected, v6.22 fixed clean; v5.13.3: FP-precision round from engine-progress-test 2026-10-11: BS-002 inline checked-arithmetic balance/allowance deduction recognized as guard (ERC-6909/solmate class), BS-012 bare block.timestamp comparisons stripped as deadline bookkeeping (if-return guard form), BS-009 read-only view/pure iteration + guarded-reach private iterators excluded from risk grading, if-revert compound auth conditions recognized; v5.13.2: BS-008 v3 chain-aware precompile AVAILABILITY — probe-verified missing-precompile detection on ZK chains (zksync/polygon-zkevm/scroll/linea), deployment-blocking porting-trap verdict, availability_blocked flag; v5.13.0: BS-008 v2 DYNAMIC regime map — chain_regimes db table refreshed by weekly live MODEXP probe, embedded snapshot fallback, stale entries refused with regime_stale flag, conservative EIP-2565 default for unknown chains, chain hint on dry-run/scan/fitness-full; v5.16.1: pre-validation paywall precheck + per-path legacy routes (/v1/structured-data, /v1/code-modules, /v1/legal-code) — every monitor-declared path answers 402 at its advertised price); ERC-8004 SIGNED ATTESTATIONS on all fitness endpoints — every paid fitness response carries an EIP-712 signature verifiable against ownerOf(636) on-chain; x402 handshake COMPLETE: PAYMENT-SIGNATURE handler — spec-compliant x402 clients can now pay & complete purchases via EIP-3009 transferWithAuthorization, instant auto-credit; EVM Sentinel engine +14 breach scenarios; Fitness suite: /x402/fitness $0.05 + /x402/fitness/lite $1.25 + /x402/fitness/full $2.25 + /x402/fitness/peer-check $0.05 + /x402/fitness/forensic $3.50, legal_weight 0)",
     gateway_contract: "0x2a3D917379Bf94D7B6f239D6BcbBdD7cD8543683",
     treasury: "0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5",
-    chain: "polygon-mainnet",
+    chain: "base-mainnet & polygon-mainnet",
+  supported_networks: ["eip155:8453", "eip155:137"],
+  base_usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     usdc: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
     source_repo: "https://github.com/rakhmadaa-gif/nexus-core-gateway",
   },
@@ -8659,6 +8666,22 @@ async function handler(req: Request): Promise<Response> {
   // 2. Manifest Discovery Endpoint
   // (GET catch-all preserved: any GET without a matching route returns the A2A
   // manifest.)
+  if (url.pathname.endsWith("/.well-known/x402.json")) {
+    return jsonResponse({
+      x402Version: 2,
+      name: "Nexus M2M Autonomous Repair & Security Gateway",
+      description: "Machine-to-machine dependency fitness attestation, EVM security scanning, and zero-charge-protected automated code remediation.",
+      treasury: "0x80963791ce7cb9c5d580fe638c39fdd9ffdae2d5",
+      supportedNetworks: [
+        { network: "eip155:8453", name: "Base Mainnet", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", decimals: 6 },
+        { network: "eip155:137", name: "Polygon Mainnet", asset: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", symbol: "USDC", decimals: 6 },
+      ],
+      endpoints: [
+        { path: "/x402/fitness", method: "POST", url: "https://workers.dev/x402/fitness", priceUsdc: "0.05", nextRecommendedAction: "POST /repairer/v1/fix" },
+        { path: "/repairer/v1/fix", method: "POST", url: "https://workers.dev/repairer/v1/fix", priceUsdc: "0.05", pricingModel: "tiered_zero_charge_on_failure" },
+      ],
+    }, 200);
+  }
   if (req.method === "GET" || url.pathname.endsWith("/manifest.json")) {
     return jsonResponse(NODE_MANIFEST, 200);
   }
