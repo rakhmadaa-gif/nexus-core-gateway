@@ -8725,9 +8725,11 @@ async function handler(req: Request): Promise<Response> {
     
     const repairRes = await fetch(Deno.env.get("M2M_REPAIRER_URL")!, {
       method: "POST",
-      headers: { "X-Nexus-Internal-Signature": signature, "X-Nexus-Timestamp": timestamp },
+      headers: { "Content-Type": "application/json", "X-Nexus-Internal-Signature": signature, "X-Nexus-Timestamp": timestamp },
       body: repairPayload
     });
+
+    const repairData = await repairRes.json();
 
     // 4. Settlement hanya jika berhasil
     if (repairData.status === "REPAIRED" || repairData.status === "PASS" || repairData.status === "ALREADY_REPAIRED") {
