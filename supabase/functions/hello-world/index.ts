@@ -8701,8 +8701,6 @@ async function handler(req: Request): Promise<Response> {
     });
   }
 
-    const authRes = await verifyIncomingPayment(getSupabaseClient(), paymentSignature, X402_CONFIG.treasury, "repairer-v1");
-    if (!authRes.ok) return jsonResponse(authRes, 400);
     
     const body = await req.json();
     const { case_type, snippet, error_log } = body;
@@ -8730,7 +8728,6 @@ async function handler(req: Request): Promise<Response> {
       headers: { "X-Nexus-Internal-Signature": signature, "X-Nexus-Timestamp": timestamp },
       body: repairPayload
     });
-    const repairData = await repairRes.json();
 
     // 4. Settlement hanya jika berhasil
     if (repairData.status === "REPAIRED" || repairData.status === "PASS" || repairData.status === "ALREADY_REPAIRED") {
