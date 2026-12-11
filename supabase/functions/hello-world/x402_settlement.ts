@@ -3,6 +3,7 @@
 
 export async function logX402Event(supabase: any, data: { client_id?: string; event_type: string; error_code?: string; meta_context?: any }) {
   try {
+    if (!supabase) return;
     await supabase.from("x402_settlement_logs").insert([data]);
   } catch (err) {
     console.error("Failed to log x402 event:", err);
@@ -384,6 +385,7 @@ export async function settleTransferWithAuthorization(
   p: X402PaymentPayload,
   privateKey: string,
   chain: X402ChainConfig = getChainConfig("eip155:137"),
+  supabase?: any,
 ): Promise<SettlementResult> {
   const provider = new JsonRpcProvider(chain.rpc_url);
   const wallet = new Wallet(privateKey, provider);
