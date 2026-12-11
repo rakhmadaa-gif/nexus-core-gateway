@@ -8701,8 +8701,8 @@ async function handler(req: Request): Promise<Response> {
     });
   }
 
-    const authRes = await verifyIncomingPayment(paymentSignature, 50000);
-    if (authRes) return authRes;
+    const authRes = await verifyIncomingPayment(getSupabaseClient(), paymentSignature, X402_CONFIG.treasury, "repairer-v1");
+    if (!authRes.ok) return jsonResponse(authRes, 400);
     
     const body = await req.json();
     const { case_type, snippet, error_log } = body;
@@ -9000,7 +9000,7 @@ async function telemetryWrapper(req: Request): Promise<Response> {
     TELEMETRY.total_requests++;
     TELEMETRY.last_request_at = x402Start;
 
-    const verification = verifyIncomingPayment(getSupabaseClient(), paymentSignatureHeader, X402_CONFIG.treasury, settlementClientId);
+    let verification: any; try { verification = await verifyIncomingPayment(getSupabaseClient(), paymentSignatureHeader, X402_CONFIG.treasury, settlementClientId); } catch (e) { verification = { ok: false, error_code: "EXCEPTION", message: String(e) }; }
     if (!verification.ok) {
       // Invalid payment → 400 per x402 error mapping (Invalid Payment)
       await logServiceCall(settlementClientId, "x402_settlement", 400, null, 0);
