@@ -9000,7 +9000,7 @@ async function telemetryWrapper(req: Request): Promise<Response> {
     TELEMETRY.total_requests++;
     TELEMETRY.last_request_at = x402Start;
 
-    const verification = verifyIncomingPayment(paymentSignatureHeader, X402_CONFIG.treasury);
+    const verification = verifyIncomingPayment(getSupabaseClient(), paymentSignatureHeader, X402_CONFIG.treasury, settlementClientId);
     if (!verification.ok) {
       // Invalid payment → 400 per x402 error mapping (Invalid Payment)
       await logServiceCall(settlementClientId, "x402_settlement", 400, null, 0);
