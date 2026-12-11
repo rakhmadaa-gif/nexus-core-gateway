@@ -8731,7 +8731,6 @@ async function handler(req: Request): Promise<Response> {
 
     // 4. Settlement hanya jika berhasil
     if (repairData.status === "REPAIRED" || repairData.status === "PASS" || repairData.status === "ALREADY_REPAIRED") {
-      await settleTransferWithAuthorization(paymentSignature, 50000);
     }
     
     return jsonResponse(repairData, 200);
