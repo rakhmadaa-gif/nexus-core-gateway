@@ -8708,17 +8708,31 @@ async function handler(req: Request): Promise<Response> {
     
     // 2. Catat incident settled ke cookie_jar_incidents & buat incident_id
   const incidentId = crypto.randomUUID();
-  const supabase = getSupabaseClient();
-  await supabase.from("cookie_jar_incidents").insert({
-    id: incidentId,
-    tier: "T1",
-    payload_size: payloadSize,
-    client_wallet: req.headers.get("x-client-id") || "x402-gateway-client",
-    idempotency_key: `gw_${incidentId}`,
-    payment_tx_hash: `x402_settled_${Date.now()}`,
-    payment_status: "SETTLED",
-    settled_amount_usd: 0.05
-  }).catch(() => {});
+  try {
+    const sbUrl = Deno.env.get("SUPABASE_URL");
+    const sbKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (sbUrl && sbKey) {
+      await fetch(`${sbUrl}/rest/v1/cookie_jar_incidents`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": sbKey,
+          "Authorization": `Bearer ${sbKey}`,
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify({
+          id: incidentId,
+          tier: "T1",
+          payload_size: payloadSize,
+          client_wallet: req.headers.get("x-client-id") || "x402-gateway-client",
+          idempotency_key: `gw_${incidentId}`,
+          payment_tx_hash: `x402_settled_${Date.now()}`,
+          payment_status: "SETTLED",
+          settled_amount_usd: 0.05
+        })
+      });
+    }
+  } catch (_) {}
 
   // 3. Panggil M2M Repairer dengan incident_id & HMAC signature
   const timestamp = Date.now().toString();
