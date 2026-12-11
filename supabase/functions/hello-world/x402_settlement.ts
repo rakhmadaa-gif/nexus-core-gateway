@@ -352,7 +352,7 @@ export function verifyEip3009Signature(
 
 // -- Full verify pipeline (decode → schema → signature) -------------------------
 
-export function verifyIncomingPayment(supabase: any, headerValue: string, expectedPayTo: string, clientId: string): Promise<X402VerifyResult> {
+export async function verifyIncomingPayment(supabase: any, headerValue: string, expectedPayTo: string, clientId: string): Promise<X402VerifyResult> {
   const decoded = decodePaymentSignatureHeader(headerValue);
   if (!decoded.ok) {
     logX402Event(supabase, { client_id: clientId, event_type: "DECODE_FAIL", error_code: decoded.error_code, meta_context: { message: decoded.message } });
