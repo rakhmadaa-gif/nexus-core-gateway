@@ -304,7 +304,11 @@ export function verifyEip3009Signature(
   p: X402PaymentPayload,
   chain: X402ChainConfig = getChainConfig("eip155:137"),
 ): X402VerifyResult {
-  const auth = p.payload!.authorization!;
+  try {
+  const auth = p?.payload?.authorization;
+  if (!auth || !auth.from || !auth.to || !auth.value || !auth.validBefore || !auth.nonce) {
+    return { ok: false, error_code: "INVALID_AUTHORIZATION", message: "Missing required EIP-3009 authorization fields." };
+  }
   const domain = {
     name: chain.usdc_name,
     version: chain.usdc_version,
@@ -322,14 +326,13 @@ export function verifyEip3009Signature(
     ],
   };
   const message = {
-    from: auth.from!,
-    to: auth.to!,
-    value: BigInt(auth.value!),
+    from: auth.from,
+    to: auth.to,
+    value: BigInt(auth.value),
     validAfter: BigInt(auth.validAfter ?? "0"),
-    validBefore: BigInt(auth.validBefore!),
-    nonce: auth.nonce!,
+    validBefore: BigInt(auth.validBefore),
+    nonce: auth.nonce,
   };
-  try {
     const normalizedSig = normalizeSignature(p.payload!.signature!);
     const recovered = verifyTypedData(domain, types, message, normalizedSig);
     if (recovered.toLowerCase() === auth.from!.toLowerCase()) {
