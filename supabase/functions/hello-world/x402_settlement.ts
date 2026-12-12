@@ -1,4 +1,3 @@
-import { Interface, Wallet } from "npm:ethers@6";
 // ============================================================================
 // x402_settlement.ts — P0: PAYMENT-SIGNATURE handler (x402 handshake completion)
 
@@ -38,7 +37,7 @@ export async function logX402Event(supabase: any, data: { client_id?: string; ev
 // fresh 402 with the remaining price — credits are never lost.
 // ============================================================================
 
-import { Wallet, Contract, JsonRpcProvider, verifyTypedData } from "npm:ethers@6";
+import { Interface, Wallet, verifyTypedData } from "npm:ethers@6";
 
 // -- Constants (mirror PULL_PAYMENT_CONFIG / PRICING_MODEL in index.ts) ------
 
