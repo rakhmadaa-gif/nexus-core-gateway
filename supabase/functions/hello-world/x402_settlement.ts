@@ -1,3 +1,4 @@
+import { Interface, Wallet } from "npm:ethers@6";
 // ============================================================================
 // x402_settlement.ts — P0: PAYMENT-SIGNATURE handler (x402 handshake completion)
 
