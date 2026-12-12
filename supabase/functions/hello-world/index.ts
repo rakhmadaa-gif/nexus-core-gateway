@@ -9049,6 +9049,7 @@ async function telemetryWrapper(req: Request): Promise<Response> {
   // more than the payment, the client gets a fresh 402 with the remaining
   // price — credits are never lost.
   const paymentSignatureHeader = req.headers.get("payment-signature") || req.headers.get("PAYMENT-SIGNATURE");
+  try {
   if (paymentSignatureHeader) {
     const headerClientId = req.headers.get("x-client-id");
     const settlementClientId = headerClientId || "x402-anonymous";
@@ -9301,6 +9302,17 @@ async function telemetryWrapper(req: Request): Promise<Response> {
   TELEMETRY.total_requests++;
   TELEMETRY.last_request_at = startTime;
   TELEMETRY.active_concurrent++;
+
+  
+  } catch (x402Err) {
+    TELEMETRY.error_count++;
+    return new Response(JSON.stringify({
+      status: "failed",
+      stage: "x402_interception",
+      error: x402Err instanceof Error ? x402Err.message : String(x402Err),
+      stack: x402Err instanceof Error ? x402Err.stack?.slice(0, 400) : undefined
+    }), { status: 500, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+  }
 
   try {
     const response = await handler(req);
