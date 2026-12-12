@@ -387,73 +387,85 @@ export async function settleTransferWithAuthorization(
   chain: X402ChainConfig = getChainConfig("eip155:137"),
   supabase?: any,
 ): Promise<SettlementResult> {
-  const provider = new JsonRpcProvider(chain.rpc_url);
-  const wallet = new Wallet(privateKey, provider);
-  const usdc = new Contract(chain.usdc_address, ERC3009_ABI, wallet);
+  const rpcCall = async (method: string, params: unknown[]) => {
+    const res = await fetch(chain.rpc_url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    const json = await res.json();
+    if (json.error) throw new Error(json.error.message || JSON.stringify(json.error));
+    return json.result;
+  };
+
+  const iface = new ethers.Interface(ERC3009_ABI);
+  const wallet = new ethers.Wallet(privateKey);
   const auth = p.payload!.authorization!;
   const sig = p.payload!.signature!;
-  const { v, r, s } = splitSignature65(sig);
+  const { v, r, s: sigS } = splitSignature65(sig);
 
-  // Authoritative anti-replay check: USDC's own authorizationState
   try {
-    const state: string = await usdc.authorizationState(auth.from!, auth.nonce!);
+    const data = iface.encodeFunctionData("authorizationState", [auth.from!, auth.nonce!]);
+    const raw = await rpcCall("eth_call", [{ to: chain.usdc_address, data }, "latest"]);
+    const [state] = iface.decodeFunctionResult("authorizationState", raw);
     if (state !== "0x" + "00".repeat(32) && BigInt(state) !== 0n) {
-      return { ok: false, nonce_used: true, error_code: "NONCE_ALREADY_USED", message: `authorizationState nonzero — nonce already used/cancelled.` };
+      return { ok: false, nonce_used: true, error_code: "NONCE_ALREADY_USED", message: "authorizationState nonzero - nonce already used/cancelled." };
     }
   } catch (err) {
     return { ok: false, error_code: "RPC_ERROR", message: `authorizationState check failed: ${err instanceof Error ? err.message : String(err)}` };
   }
 
-  // Griefing guard: payer must actually hold the USDC they signed away.
-  // (EIP-3009 needs no allowance, but a signature from an empty wallet would
-  // make our settlement tx revert and waste our gas.)
   try {
-    const payerBalance: bigint = await usdc.balanceOf(auth.from!);
-    if (payerBalance < BigInt(auth.value!)) {
-      logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "INSUFFICIENT_PAYER_BALANCE", meta_context: { message: `Required ${auth.value}, held ${payerBalance}` } });
+    const data = iface.encodeFunctionData("balanceOf", [auth.from!]);
+    const raw = await rpcCall("eth_call", [{ to: chain.usdc_address, data }, "latest"]);
+    const [payerBalance] = iface.decodeFunctionResult("balanceOf", raw);
+    if (BigInt(payerBalance) < BigInt(auth.value!)) {
+      if (supabase) await logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "INSUFFICIENT_PAYER_BALANCE", meta_context: { message: `Required ${auth.value}, held ${payerBalance}` } });
       return { ok: false, error_code: "INSUFFICIENT_PAYER_BALANCE", message: `Payer holds ${payerBalance} atomic USDC, payment requires ${auth.value}.` };
     }
   } catch (err) {
-    logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "RPC_ERROR", meta_context: { message: "balanceOf check failed" } });
+    if (supabase) await logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "RPC_ERROR", meta_context: { message: "balanceOf check failed" } });
     return { ok: false, error_code: "RPC_ERROR", message: `balanceOf check failed: ${err instanceof Error ? err.message : String(err)}` };
   }
 
   try {
-    const tx = await usdc.transferWithAuthorization(
+    const [nonceHex, gasPriceHex] = await Promise.all([
+      rpcCall("eth_getTransactionCount", [wallet.address, "pending"]),
+      rpcCall("eth_gasPrice", []),
+    ]);
+    const callData = iface.encodeFunctionData("transferWithAuthorization", [
       auth.from!,
       auth.to!,
       BigInt(auth.value!),
       BigInt(auth.validAfter ?? "0"),
       BigInt(auth.validBefore!),
       auth.nonce!,
-      v, r, s,
-      { gasLimit: 180_000 },
-    );
+      v, r, sigS,
+    ]);
+    const rawTx = await wallet.signTransaction({
+      to: chain.usdc_address,
+      data: callData,
+      nonce: Number(BigInt(nonceHex)),
+      gasLimit: 180_000n,
+      gasPrice: (BigInt(gasPriceHex) * 12n) / 10n,
+      chainId: BigInt(chain.chain_id),
+      type: 0,
+    });
+    const txHash: string = await rpcCall("eth_sendRawTransaction", [rawTx]);
 
-    // Manual fast receipt polling
-    const pollInterval = 1_000;
-    const maxPolls = 2;
-    for (let i = 0; i < maxPolls; i++) {
-      await new Promise((resolve) => setTimeout(resolve, i === 0 ? 1_000 : pollInterval));
-      const receipt = await provider.getTransactionReceipt(tx.hash);
-      if (receipt) {
-        if (receipt.status === 1) {
-          logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_SUCCESS", meta_context: { tx_hash: tx.hash } });
-          return { ok: true, tx_hash: tx.hash };
-        }
-        logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "SETTLEMENT_REVERTED", meta_context: { tx_hash: tx.hash } });
-        return { ok: false, error_code: "SETTLEMENT_REVERTED", tx_hash: tx.hash, message: `Settlement tx reverted: ${tx.hash}` };
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    const receipt = await rpcCall("eth_getTransactionReceipt", [txHash]);
+    if (receipt) {
+      if (receipt.status === "0x1") {
+        if (supabase) await logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_SUCCESS", meta_context: { tx_hash: txHash } });
+        return { ok: true, tx_hash: txHash };
       }
+      if (supabase) await logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_REVERTED", meta_context: { tx_hash: txHash } });
+      return { ok: false, error_code: "SETTLEMENT_REVERTED", tx_hash: txHash, message: `Settlement tx reverted: ${txHash}` };
     }
-    // Timeout reached: verify on-chain finality once more before returning pending
-    const finalReceipt = await provider.getTransactionReceipt(tx.hash);
-    if (finalReceipt) {
-      logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_SUCCESS", meta_context: { tx_hash: tx.hash, note: "reconciled_after_timeout" } });
-      return { ok: true, tx_hash: tx.hash };
-    }
-    return { ok: false, pending: true, tx_hash: tx.hash, error_code: "SETTLEMENT_PENDING", message: `Settlement tx ${tx.hash} submitted, confirmation pending.` };
+    return { ok: false, pending: true, tx_hash: txHash, error_code: "SETTLEMENT_PENDING", message: `Settlement tx ${txHash} submitted, confirmation pending.` };
   } catch (err) {
-    logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "SETTLEMENT_FAILED", meta_context: { message: err instanceof Error ? err.message : String(err) } });
+    if (supabase) await logX402Event(supabase, { client_id: auth.from, event_type: "SETTLE_FAIL", error_code: "SETTLEMENT_FAILED", meta_context: { message: err instanceof Error ? err.message : String(err) } });
     return { ok: false, error_code: "SETTLEMENT_FAILED", message: err instanceof Error ? err.message : String(err) };
   }
 }
