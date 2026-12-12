@@ -431,8 +431,8 @@ export async function settleTransferWithAuthorization(
     );
 
     // Manual fast receipt polling
-    const pollInterval = 1_500;
-    const maxPolls = Math.floor(X402_CONFIG.max_settle_wait_ms * 1.5 / pollInterval);
+    const pollInterval = 1_000;
+    const maxPolls = 2;
     for (let i = 0; i < maxPolls; i++) {
       await new Promise((resolve) => setTimeout(resolve, i === 0 ? 1_000 : pollInterval));
       const receipt = await provider.getTransactionReceipt(tx.hash);
