@@ -401,8 +401,8 @@ export async function settleTransferWithAuthorization(
     return json.result;
   };
 
-  const iface = new ethers.Interface(ERC3009_ABI);
-  const wallet = new ethers.Wallet(privateKey);
+  const iface = new Interface(ERC3009_ABI);
+  const wallet = new Wallet(privateKey);
   const auth = p.payload!.authorization!;
   const sig = p.payload!.signature!;
   const { v, r, s: sigS } = splitSignature65(sig);
