@@ -4884,6 +4884,14 @@ const OPENAPI_SPEC = {
   },
   servers: [{ url: BASE_URL_DOCS }],
   paths: {
+    "/repairer/v1/fix": {
+      post: {
+        summary: "M2M Automated Code & Incident Repair",
+        description: "Generates deterministic or AI-assisted repair patches for runtime/syntax incidents. Cost: $0.05 USDC.",
+        "x-pricing": "0.05 USDC per call, x402 exact, eip155:137",
+        "x-keywords": ["m2m-repairer", "code-repair", "incident-fix", "autonomous-debugging"]
+      }
+    },
     "/evm-sentinel/v1/scan-quick": {
       post: {
         summary: "EVM Sentinel Quick-Check — honeypot / access-control fast scan",
@@ -5672,7 +5680,7 @@ credit automatically), or use the built-in pull-payment rail: the gateway
 > contract 0x2a3D917379Bf94D7B6f239D6BcbBdD7cD8543683 on Polygon PoS
 > pulls USDC via EIP-712 permit.
 
-Prices: scan-quick $0.05 USDC, scan-deep $0.50 USDC, fitness $0.05 USDC,
+Prices: repairer/v1/fix $0.05 USDC, scan-quick $0.05 USDC, scan-deep $0.50 USDC, fitness $0.05 USDC,
 fitness lite $1.25 USDC,
 structured_data $0.20 USDC, code_modules $1.20 USDC,
 legal_code $300/$450/$800 USDC by tier.
