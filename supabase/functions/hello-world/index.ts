@@ -8702,67 +8702,98 @@ async function handler(req: Request): Promise<Response> {
   }
 
     
+    try {
     const body = await req.json();
     const { case_type, snippet, error_log } = body;
     const payloadSize = snippet?.length || 0;
-    
+
     // 2. Catat incident settled ke cookie_jar_incidents & buat incident_id
-  const incidentId = crypto.randomUUID();
-  try {
-    const sbUrl = Deno.env.get("SUPABASE_URL");
-    const sbKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (sbUrl && sbKey) {
-      await fetch(`${sbUrl}/rest/v1/cookie_jar_incidents`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": sbKey,
-          "Authorization": `Bearer ${sbKey}`,
-          "Prefer": "return=minimal"
-        },
-        body: JSON.stringify({
-          id: incidentId,
-          tier: "T1",
-          payload_size: payloadSize,
-          client_wallet: req.headers.get("x-client-id") || "x402-gateway-client",
-          idempotency_key: `gw_${incidentId}`,
-          payment_tx_hash: `x402_settled_${Date.now()}`,
-          payment_status: "SETTLED",
-          settled_amount_usd: 0.05
-        })
-      });
+    const incidentId = crypto.randomUUID();
+    const sbUrl = Deno.env.get("SUPABASE_URL") || "";
+    const sbKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    try {
+      if (sbUrl && sbKey) {
+        await fetch(`${sbUrl}/rest/v1/cookie_jar_incidents`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": sbKey,
+            "Authorization": `Bearer ${sbKey}`,
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            id: incidentId,
+            tier: "T1",
+            payload_size: payloadSize,
+            client_wallet: req.headers.get("x-client-id") || "x402-gateway-client",
+            idempotency_key: `gw_${incidentId}`,
+            payment_tx_hash: `x402_settled_${Date.now()}`,
+            payment_status: "SETTLED",
+            settled_amount_usd: 0.05
+          })
+        });
+      }
+    } catch (_) {}
+
+    // 3. Panggil M2M Repairer dengan incident_id & HMAC signature
+    const timestamp = Date.now().toString();
+    const repairPayload = JSON.stringify({
+      incident_id: incidentId,
+      payload: { case_type, snippet, error_log }
+    });
+    const signingSecret = Deno.env.get("INTERNAL_SIGNING_SECRET") || "";
+    const enc = new TextEncoder();
+    const hmacKey = await crypto.subtle.importKey("raw", enc.encode(signingSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sigBuf = await crypto.subtle.sign("HMAC", hmacKey, enc.encode(repairPayload + timestamp));
+    const signature = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+
+    const repairUrl = Deno.env.get("M2M_REPAIRER_URL") || "";
+    if (!repairUrl) {
+      return jsonResponse({ error: "M2M_REPAIRER_URL missing" }, 500);
     }
-  } catch (_) {}
 
-  // 3. Panggil M2M Repairer dengan incident_id & HMAC signature
-  const timestamp = Date.now().toString();
-  const repairPayload = JSON.stringify({
-    incident_id: incidentId,
-    payload: { case_type, snippet, error_log }
-  });
-  const signingSecret = Deno.env.get("INTERNAL_SIGNING_SECRET") || "";
-  const enc = new TextEncoder();
-  const hmacKey = await crypto.subtle.importKey("raw", enc.encode(signingSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sigBuf = await crypto.subtle.sign("HMAC", hmacKey, enc.encode(repairPayload + timestamp));
-  const signature = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const repairRes = await fetch(repairUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": sbKey,
+        "Authorization": `Bearer ${sbKey}`,
+        "X-Nexus-Internal-Signature": signature,
+        "X-Nexus-Timestamp": timestamp
+      },
+      body: repairPayload
+    });
 
-  const repairRes = await fetch(Deno.env.get("M2M_REPAIRER_URL")!, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Nexus-Internal-Signature": signature,
-      "X-Nexus-Timestamp": timestamp
-    },
-    body: repairPayload
-  });
-
-  const repairData = await repairRes.json();
-
-  // 4. Settlement hanya jika berhasil
-    if (repairData.status === "REPAIRED" || repairData.status === "PASS" || repairData.status === "ALREADY_REPAIRED") {
+    const rawText = await repairRes.text();
+    let repairData: any;
+    try {
+      repairData = JSON.parse(rawText);
+    } catch {
+      return jsonResponse({ error: "Non-JSON from m2m-repairer", status: repairRes.status, raw: rawText.slice(0, 300) }, 502);
     }
-    
-    return jsonResponse(repairData, 200);
+
+    if (!repairRes.ok) {
+      return jsonResponse({ error: "m2m-repairer failed", status: repairRes.status, detail: repairData }, repairRes.status);
+    }
+
+    const txHash = `x402_settled_${incidentId}`;
+    const paymentResponseHeader = buildPaymentResponseHeader(txHash, "eip155:137", req.headers.get("x-client-id") || "buyer");
+    return new Response(JSON.stringify(repairData), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "PAYMENT-RESPONSE": paymentResponseHeader,
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "Payment-Required, PAYMENT-RESPONSE"
+      }
+    });
+  } catch (err) {
+    return jsonResponse({
+      error: "BILLING_HANDLER_CRASH",
+      message: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack?.slice(0, 300) : undefined
+    }, 500);
+  }
   }
   // service and the monitor probes each path bare — it must receive a 402
   // priced at THAT service's price. These paths previously fell through to
