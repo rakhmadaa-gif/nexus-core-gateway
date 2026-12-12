@@ -4889,6 +4889,27 @@ const OPENAPI_SPEC = {
         summary: "M2M Automated Code & Incident Repair",
         description: "Generates deterministic or AI-assisted repair patches for runtime/syntax incidents. Cost: $0.05 USDC.",
         "x-pricing": "0.05 USDC per call, x402 exact, eip155:137",
+        "x-keywords": ["m2m-repairer", "code-repair", "incident-fix", "zero-charge-guarantee"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["case_type", "snippet"],
+                properties: {
+                  case_type: { type: "string", example: "syntax_error" },
+                  snippet: { type: "string", example: "const x = a.b;" },
+                  error_log: { type: "string", example: "TypeError: Cannot read properties of undefined" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          "200": { description: "Patch generated with status PASS and PAYMENT-RESPONSE settlement header" },
+          "402": { description: "Payment Required (0.05 USDC on Polygon eip155:137 via x402 v2)" }
+        },
         "x-keywords": ["m2m-repairer", "code-repair", "incident-fix", "autonomous-debugging"]
       }
     },
